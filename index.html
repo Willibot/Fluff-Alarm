@@ -1,0 +1,2109 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FLUFF-ALARM! – Ein Spiel von Michael Willert</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Grundlegendes Reset & Verhindern von mobilem Zoom/Scrollen */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #2c1e38;
+            font-family: 'Fredoka', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* Oberes HUD: Punktestand, Tempo-Stufe, Fluff- & Hunger-Balken */
+        .hud-top {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .hud-row-main {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .score-pill {
+            background: rgba(255, 253, 248, 0.94);
+            border: 3px solid #ff9f43;
+            border-radius: 18px;
+            padding: 6px 14px;
+            box-shadow: 0 4px 0 #e67e22, 0 6px 14px rgba(0, 0, 0, 0.22);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .score-val {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #ff6b6b;
+        }
+
+        .speed-badge {
+            background: #6c5ce7;
+            color: white;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            letter-spacing: 0.4px;
+        }
+
+        .hud-buttons {
+            display: flex;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        .icon-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 15px;
+            border: 3px solid #ffffff;
+            background: linear-gradient(180deg, #54a0ff 0%, #2e86de 100%);
+            color: white;
+            font-size: 1.2rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #1e5f9e, 0 6px 12px rgba(0, 0, 0, 0.25);
+            transition: transform 0.08s ease;
+        }
+
+        .icon-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1e5f9e;
+        }
+
+        .icon-btn.muted {
+            background: linear-gradient(180deg, #a4b0be 0%, #747d8c 100%);
+            box-shadow: 0 4px 0 #57606f;
+        }
+
+        /* Statusbalken (Fluff-Level & Sättigung/Hunger) */
+        .meters-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .meter-card {
+            background: rgba(255, 253, 248, 0.94);
+            border: 2.5px solid #dfe6e9;
+            border-radius: 15px;
+            padding: 6px 10px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.16);
+            transition: border-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .meter-card.danger {
+            border-color: #ff4757;
+            animation: cardWarn 0.45s infinite alternate;
+        }
+
+        @keyframes cardWarn {
+            from { transform: scale(1); box-shadow: 0 0 6px rgba(255, 71, 87, 0.4); }
+            to { transform: scale(1.03); box-shadow: 0 0 16px rgba(255, 71, 87, 0.9); }
+        }
+
+        .meter-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #2d3436;
+            margin-bottom: 4px;
+        }
+
+        .meter-track {
+            width: 100%;
+            height: 11px;
+            background: #dfe6e9;
+            border-radius: 999px;
+            overflow: hidden;
+            border: 1.5px solid #b2bec3;
+        }
+
+        .meter-fill {
+            height: 100%;
+            width: 20%;
+            border-radius: 999px;
+            transition: width 0.08s linear, background 0.2s ease;
+        }
+
+        #fluffFill {
+            background: linear-gradient(90deg, #fdcb6e, #ff7675);
+        }
+
+        #hungerFill {
+            width: 100%;
+            background: linear-gradient(90deg, #ff7675, #1dd1a1);
+        }
+
+        /* Fell-Schub Warnbanner */
+        #surgeBanner {
+            position: absolute;
+            top: 118px;
+            left: 50%;
+            transform: translateX(-50%) scale(0.8);
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5253 100%);
+            color: white;
+            font-size: 0.95rem;
+            font-weight: 700;
+            padding: 6px 16px;
+            border-radius: 999px;
+            border: 2.5px solid #ffeaa7;
+            box-shadow: 0 6px 16px rgba(238, 82, 83, 0.5);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 12;
+            white-space: nowrap;
+        }
+
+        #surgeBanner.active {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+
+        /* Unterer Aktionsbereich: Dosenöffner-Station & Bürst-Hinweis */
+        .hud-bottom {
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            right: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 12;
+            gap: 10px;
+        }
+
+        .brush-hint-pill {
+            background: rgba(255, 255, 255, 0.9);
+            border: 2.5px solid #74b9ff;
+            border-radius: 18px;
+            padding: 10px 14px;
+            color: #2d3436;
+            font-size: 0.86rem;
+            font-weight: 700;
+            box-shadow: 0 4px 0 #0984e3, 0 8px 16px rgba(0, 0, 0, 0.2);
+            max-width: 54%;
+        }
+
+        .can-opener-btn {
+            pointer-events: auto;
+            background: linear-gradient(180deg, #ff9f43 0%, #ee5253 100%);
+            border: 3px solid #ffffff;
+            border-radius: 22px;
+            padding: 12px 16px;
+            color: white;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            box-shadow: 0 6px 0 #b33939, 0 10px 20px rgba(0, 0, 0, 0.3);
+            transition: transform 0.08s ease;
+            min-width: 136px;
+        }
+
+        .can-opener-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #b33939;
+        }
+
+        .can-opener-btn.hungry-alert {
+            animation: canPulse 0.55s infinite alternate;
+            background: linear-gradient(180deg, #ff4757 0%, #c0392b 100%);
+        }
+
+        @keyframes canPulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.08); }
+        }
+
+        .can-opener-btn.active-mode {
+            background: linear-gradient(180deg, #1dd1a1 0%, #10ac84 100%);
+            box-shadow: 0 6px 0 #0b7a5d, 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Overlays (Start, Pause, Game Over) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(34, 22, 48, 0.78);
+            backdrop-filter: blur(6px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 18px;
+            z-index: 30;
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .card {
+            background: #fffdf9;
+            border: 4px solid #ff9f43;
+            border-radius: 28px;
+            padding: 24px 20px;
+            max-width: 420px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 10px 0 #ee5253, 0 18px 34px rgba(0, 0, 0, 0.42);
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.82); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .card-emoji {
+            font-size: 3.4rem;
+            line-height: 1.1;
+            margin-bottom: 4px;
+        }
+
+        .card h1 {
+            font-size: 1.95rem;
+            color: #ff6b6b;
+            text-shadow: 2px 2px 0 #ffeaa7;
+            margin-bottom: 6px;
+        }
+
+        .creator-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #ffeaa7 0%, #ffd166 100%);
+            color: #8c5319;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            padding: 4px 13px;
+            border-radius: 999px;
+            border: 1.5px solid #f39c12;
+            margin-bottom: 10px;
+        }
+
+        .card p {
+            font-size: 0.96rem;
+            color: #576574;
+            line-height: 1.42;
+            margin-bottom: 14px;
+        }
+
+        .guide-grid {
+            background: #fff4e2;
+            border: 2px dashed #ffb142;
+            border-radius: 18px;
+            padding: 11px;
+            margin-bottom: 16px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 9px;
+            text-align: left;
+            font-size: 0.84rem;
+            color: #2d3436;
+            font-weight: 600;
+        }
+
+        .guide-item span {
+            display: block;
+            color: #e67e22;
+            font-weight: 700;
+        }
+
+        .play-btn {
+            width: 100%;
+            padding: 14px 22px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: white;
+            background: linear-gradient(180deg, #1dd1a1 0%, #10ac84 100%);
+            border: 3px solid #ffffff;
+            border-radius: 20px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #0b7a5d, 0 10px 20px rgba(16, 172, 132, 0.35);
+            transition: transform 0.08s ease;
+        }
+
+        .play-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #0b7a5d;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .stat-box {
+            background: #f1f2f6;
+            border: 2px solid #dfe4ea;
+            border-radius: 14px;
+            padding: 8px;
+        }
+
+        .stat-box small {
+            display: block;
+            font-size: 0.74rem;
+            color: #747d8c;
+            font-weight: 700;
+        }
+
+        .stat-box strong {
+            font-size: 1.3rem;
+            color: #2f3542;
+        }
+
+        .footer-credit {
+            margin-top: 11px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #8395a7;
+        }
+
+        @media (max-height: 520px) {
+            .card { padding: 14px 16px; max-width: 480px; }
+            .card-emoji { font-size: 2.2rem; }
+            .card h1 { font-size: 1.5rem; }
+            .card p { font-size: 0.85rem; margin-bottom: 8px; }
+            .guide-grid { padding: 7px; margin-bottom: 10px; }
+            .play-btn { padding: 10px 16px; font-size: 1.05rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Oberes HUD -->
+    <div class="hud-top">
+        <div class="hud-row-main">
+            <div class="score-pill">
+                <div>
+                    <div class="score-val">🐾 <span id="scoreDisplay">0</span></div>
+                    <div style="font-size:0.74rem; font-weight:700; color:#636e72;">Rekord: <span id="highScoreDisplay">0</span></div>
+                </div>
+                <div class="speed-badge" id="speedBadge">TEMPO 1</div>
+            </div>
+
+            <div class="hud-buttons">
+                <button id="muteBtn" class="icon-btn" title="Ton an/aus">🔊</button>
+                <button id="pauseBtn" class="icon-btn" title="Pause">⏸️</button>
+            </div>
+        </div>
+
+        <div class="meters-grid">
+            <div class="meter-card" id="fluffCard">
+                <div class="meter-header">
+                    <span>🧶 PLÜSCH-ALARM</span>
+                    <span id="fluffText">20%</span>
+                </div>
+                <div class="meter-track">
+                    <div class="meter-fill" id="fluffFill"></div>
+                </div>
+            </div>
+
+            <div class="meter-card" id="hungerCard">
+                <div class="meter-header">
+                    <span>🐟 SATT-LEVEL</span>
+                    <span id="hungerText">100%</span>
+                </div>
+                <div class="meter-track">
+                    <div class="meter-fill" id="hungerFill"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Warnbanner bei plötzlichem Fell-Schub -->
+    <div id="surgeBanner">⚡ FELL-SCHUB! SCHNELLER BÜRSTEN! ⚡</div>
+
+    <!-- Unterer Aktionsbereich -->
+    <div class="hud-bottom">
+        <div class="brush-hint-pill" id="actionHint">
+            🪥 Schnell auf die Katze tippen zum Bürsten!
+        </div>
+
+        <button id="canOpenerBtn" class="can-opener-btn">
+            <span style="font-size:1.35rem;" id="canBtnIcon">🥫</span>
+            <span id="canBtnLabel">DOSE ÖFFNEN</span>
+        </button>
+    </div>
+
+    <!-- Startbildschirm -->
+    <div id="startScreen" class="overlay">
+        <div class="card">
+            <div class="card-emoji">🐱🧶🪥</div>
+            <h1>FLUFF-ALARM!</h1>
+            <div class="creator-badge">✨ A Game by Michael Willert ✨</div>
+            <p>Das Fell deiner Katze wächst unaufhörlich! Bürste sie blitzschnell durch schnelles Tippen, bevor sie zu einer riesigen Plüschkugel explodiert – und vergiss das Füttern nicht!</p>
+
+            <div class="guide-grid">
+                <div class="guide-item">
+                    <span>🪥 Schnell Tippen</span>
+                    Je schneller du tippst, desto schneller bürstet die Hand!
+                </div>
+                <div class="guide-item">
+                    <span>🥫 Dosenöffner</span>
+                    Bei Hunger Dose aufkurbeln – während das Fell weiter wächst!
+                </div>
+                <div class="guide-item">
+                    <span>💥 100% Fluff</span>
+                    Platzt vor Plüsch = Game Over!
+                </div>
+                <div class="guide-item">
+                    <span>⚡ Immer schneller</span>
+                    Das Fellwachstum dreht stetig auf!
+                </div>
+            </div>
+
+            <button id="startBtn" class="play-btn">🐾 Jetzt bürsten!</button>
+        </div>
+    </div>
+
+    <!-- Pause-Bildschirm -->
+    <div id="pauseScreen" class="overlay hidden">
+        <div class="card">
+            <div class="card-emoji">💤🧶</div>
+            <h1>Bürsten-Pause</h1>
+            <p>Kurz Luft holen, bevor die nächste Fell-Welle kommt!</p>
+            <button id="resumeBtn" class="play-btn">▶️ Weiterbürsten!</button>
+        </div>
+    </div>
+
+    <!-- Game-Over-Bildschirm -->
+    <div id="gameOverScreen" class="overlay hidden">
+        <div class="card">
+            <div class="card-emoji" id="gameOverEmoji">💥🧶</div>
+            <h1 id="gameOverTitle">MEGA-FLUFF OVERLOAD!</h1>
+            <p id="gameOverReason">Deine Katze hat sich in einen gigantischen, schwebenden Plüschball verwandelt!</p>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <small>PUNKTE</small>
+                    <strong id="finalScore">0</strong>
+                </div>
+                <div class="stat-box">
+                    <small>HIGHSCORE</small>
+                    <strong id="finalHighScore">0</strong>
+                </div>
+                <div class="stat-box">
+                    <small>DOSEN GEÖFFNET</small>
+                    <strong id="finalCans">0</strong>
+                </div>
+                <div class="stat-box">
+                    <small>MAX-COMBO</small>
+                    <strong id="finalCombo">x1</strong>
+                </div>
+            </div>
+
+            <button id="restartBtn" class="play-btn">🔄 Nochmal spielen!</button>
+            <div class="footer-credit">Created by Michael Willert 🐾</div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * FLUFF-ALARM! – Ein rasantes Katzen-Bürst- & Fütterungs-Spiel
+ * Entwickelt von Michael Willert
+ */
+
+// ============================================================================
+// 1. WEB AUDIO API SOUND-SYNTHESIZER (Bürsten, Schnurren, Miau, Dosenöffner)
+// ============================================================================
+class FluffAudio {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.noiseBuffer = null;
+        this.lastPurrTime = 0;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+                this.ctx = new AudioCtx();
+                this.noiseBuffer = this.createNoiseBuffer(0.5);
+            }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    createNoiseBuffer(duration) {
+        const len = Math.floor(this.ctx.sampleRate * duration);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        return buf;
+    }
+
+    // Weiches, rhythmisches Bürst-Geräusch (skaliert mit Tipp-Geschwindigkeit)
+    playBrushStroke(comboSpeed = 1) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx || !this.noiseBuffer) return;
+
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        const baseFreq = 1400 + Math.min(comboSpeed * 220, 1800);
+        filter.frequency.setValueAtTime(baseFreq * 0.75, now);
+        filter.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, now + 0.08);
+        filter.Q.value = 1.6;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.24, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.095);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+        src.stop(now + 0.1);
+
+        // Wohliges Katzenschnurren bei schnellem Bürsten
+        if (comboSpeed >= 2.2 && now - this.lastPurrTime > 0.36) {
+            this.playPurr();
+            this.lastPurrTime = now;
+        }
+    }
+
+    // Tiefes, gemütliches Schnurren
+    playPurr() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(54, now);
+
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(26, now); // Schnurr-Vibration (26 Hz)
+        lfoGain.gain.setValueAtTime(16, now);
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.34);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        lfo.start(now);
+        osc.stop(now + 0.35);
+        lfo.stop(now + 0.35);
+    }
+
+    // Metallisches Kurbeln des Dosenöffners ("Klick-Ritsch")
+    playCanCrank(progress = 0.5) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'square';
+        const freq = 950 + progress * 900;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.45, now + 0.035);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.07);
+
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.075);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+    }
+
+    // Dosendeckel springt auf ("PLOPP-KLING!")
+    playCanPop() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        // Plopp
+        const popOsc = this.ctx.createOscillator();
+        const popGain = this.ctx.createGain();
+        popOsc.type = 'sine';
+        popOsc.frequency.setValueAtTime(260, now);
+        popOsc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+        popGain.gain.setValueAtTime(0.35, now);
+        popGain.gain.exponentialRampToValueAtTime(0.005, now + 0.11);
+        popOsc.connect(popGain);
+        popGain.connect(this.ctx.destination);
+        popOsc.start(now);
+        popOsc.stop(now + 0.12);
+
+        // Fröhlicher Dreiklang
+        [523.25, 659.25, 783.99].forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + 0.08 + idx * 0.05);
+            g.gain.setValueAtTime(0.18, now + 0.08 + idx * 0.05);
+            g.gain.exponentialRampToValueAtTime(0.005, now + 0.08 + idx * 0.05 + 0.16);
+            osc.connect(g);
+            g.connect(this.ctx.destination);
+            osc.start(now + 0.08 + idx * 0.05);
+            osc.stop(now + 0.08 + idx * 0.05 + 0.18);
+        });
+    }
+
+    // Dramatisches oder glückliches Miau
+    playMeow(isHungry = false) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        if (isHungry) {
+            osc.frequency.setValueAtTime(380, now);
+            osc.frequency.exponentialRampToValueAtTime(690, now + 0.18);
+            osc.frequency.exponentialRampToValueAtTime(340, now + 0.52);
+        } else {
+            osc.frequency.setValueAtTime(460, now);
+            osc.frequency.exponentialRampToValueAtTime(790, now + 0.14);
+            osc.frequency.exponentialRampToValueAtTime(520, now + 0.38);
+        }
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1450, now);
+
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.2, now + 0.07);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + (isHungry ? 0.54 : 0.4));
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.55);
+    }
+
+    // Lustiges "PUFF!" bei 100% Plüsch-Explosion
+    playPoof() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx || !this.noiseBuffer) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.42);
+        gain.gain.setValueAtTime(0.55, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.45);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.46);
+
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(750, now);
+        const nGain = this.ctx.createGain();
+        nGain.gain.setValueAtTime(0.45, now);
+        nGain.gain.exponentialRampToValueAtTime(0.005, now + 0.48);
+        src.connect(lp);
+        lp.connect(nGain);
+        nGain.connect(this.ctx.destination);
+        src.start(now);
+    }
+}
+
+// ============================================================================
+// 2. SPIELZUSTAND & KONFIGURATION
+// ============================================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const sfx = new FluffAudio();
+
+// HUD & Overlays
+const scoreDisplay = document.getElementById('scoreDisplay');
+const highScoreDisplay = document.getElementById('highScoreDisplay');
+const speedBadge = document.getElementById('speedBadge');
+const fluffCard = document.getElementById('fluffCard');
+const fluffFill = document.getElementById('fluffFill');
+const fluffText = document.getElementById('fluffText');
+const hungerCard = document.getElementById('hungerCard');
+const hungerFill = document.getElementById('hungerFill');
+const hungerText = document.getElementById('hungerText');
+const surgeBanner = document.getElementById('surgeBanner');
+const actionHint = document.getElementById('actionHint');
+const canOpenerBtn = document.getElementById('canOpenerBtn');
+const canBtnIcon = document.getElementById('canBtnIcon');
+const canBtnLabel = document.getElementById('canBtnLabel');
+
+const startScreen = document.getElementById('startScreen');
+const pauseScreen = document.getElementById('pauseScreen');
+const gameOverScreen = document.getElementById('gameOverScreen');
+
+let highScore = 0;
+try {
+    highScore = parseInt(localStorage.getItem('fluff_alarm_highscore') || '0', 10) || 0;
+} catch (e) {
+    highScore = 0;
+}
+highScoreDisplay.textContent = highScore;
+
+const STATE = { START: 0, PLAYING: 1, PAUSED: 2, GAMEOVER: 3 };
+const MODE = { BRUSHING: 'BRUSHING', CAN_OPENER: 'CAN_OPENER' };
+
+let gameState = STATE.START;
+let actionMode = MODE.BRUSHING;
+
+let width = window.innerWidth;
+let height = window.innerHeight;
+let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+// Haupt-Spielvariablen
+let score = 0;
+let survivalTime = 0;
+let speedLevel = 1;
+let fluffLevel = 22;     // 0% bis 100% (100% = Plüsch-Explosion!)
+let hungerLevel = 100;   // 100% (Satt) bis 0% (Verhungert!)
+let cansOpened = 0;
+let maxCombo = 1;
+
+// Tipp-Geschwindigkeits- & Kombo-Tracking
+let tapTimestamps = [];
+let currentTapsPerSec = 0;
+let brushCombo = 1;
+let brushStrokeAnim = 0;
+let brushDir = 1;
+let handPos = { x: width * 0.5, y: height * 0.52 };
+let targetHandPos = { x: width * 0.5, y: height * 0.52 };
+
+// Fell-Schub Ereignisse
+let surgeTimer = 14;
+let surgeActiveTimer = 0;
+let hungryMeowCooldown = 0;
+
+// Dosenöffner Mini-Action State
+let canCranks = 0;
+let canCranksNeeded = 10;
+let canCrankAngle = 0;
+let canLidOpenAngle = 0;
+let bowlFeedAnim = 0; // Animation wenn Napf zur Katze rutscht
+
+// Visuelle Partikel & Effekte
+let furTufts = [];
+let sparkles = [];
+let floatingTexts = [];
+let screenShake = 0;
+let animTime = 0;
+let lastTime = 0;
+
+// ============================================================================
+// 3. RESPONSIVE CANVAS SKALIERUNG
+// ============================================================================
+function resizeCanvas() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    handPos.x = width * 0.5;
+    handPos.y = height * 0.52;
+    targetHandPos.x = width * 0.5;
+    targetHandPos.y = height * 0.52;
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+// ============================================================================
+// 4. INTERAKTION: SCHNELLES BÜRSTEN & DOSENÖFFNER KURBELN
+// ============================================================================
+function handleActionTap(clientX, clientY) {
+    if (gameState !== STATE.PLAYING) return;
+    sfx.init();
+
+    const now = performance.now();
+    // Tipps der letzten 1.2 Sekunden zählen -> ermittelt Echtzeit-Tippgeschwindigkeit!
+    tapTimestamps.push(now);
+    tapTimestamps = tapTimestamps.filter(t => now - t <= 1200);
+    currentTapsPerSec = tapTimestamps.length / 1.2;
+
+    // Multiplikator steigt, je schneller der Spieler tippt!
+    brushCombo = Math.max(1, Math.min(6, Math.floor(currentTapsPerSec / 1.8) + 1));
+    if (brushCombo > maxCombo) maxCombo = brushCombo;
+
+    if (actionMode === MODE.BRUSHING) {
+        performBrushStroke(clientX, clientY);
+    } else if (actionMode === MODE.CAN_OPENER) {
+        performCanCrank(clientX, clientY);
+    }
+}
+
+function performBrushStroke(tapX, tapY) {
+    // Je schneller getippt wird, desto effektiver wird das Fell ausgebürstet!
+    const speedBonus = 1 + (brushCombo - 1) * 0.28;
+    const fluffRemoved = 3.6 * speedBonus;
+    fluffLevel = Math.max(0, fluffLevel - fluffRemoved);
+
+    const pts = Math.round(10 * brushCombo);
+    score += pts;
+    scoreDisplay.textContent = score;
+
+    sfx.playBrushStroke(currentTapsPerSec);
+
+    // Hand mit Bürste bewegt sich dynamisch über das Katzenfell
+    brushDir *= -1;
+    brushStrokeAnim = 1.0;
+    const catCenterX = width * 0.5;
+    const catCenterY = height * 0.54;
+
+    if (tapX && tapY) {
+        targetHandPos.x = Math.max(catCenterX - 110, Math.min(catCenterX + 110, tapX + brushDir * 35));
+        targetHandPos.y = Math.max(catCenterY - 100, Math.min(catCenterY + 80, tapY));
+    } else {
+        targetHandPos.x = catCenterX + brushDir * 65;
+        targetHandPos.y = catCenterY - 15 + (Math.random() - 0.5) * 50;
+    }
+
+    // Ausgebürstete Fellflocken & einzelne Haarsträhnen fliegen weg!
+    const tuftCount = 3 + Math.min(5, brushCombo);
+    for (let i = 0; i < tuftCount; i++) {
+        const angle = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7;
+        const spd = 120 + Math.random() * 210 + brushCombo * 28;
+        furTufts.push({
+            x: targetHandPos.x + (Math.random() - 0.5) * 24,
+            y: targetHandPos.y + (Math.random() - 0.5) * 24,
+            vx: Math.cos(angle) * spd * brushDir,
+            vy: Math.sin(angle) * spd - 65,
+            size: 5 + Math.random() * 6,
+            isHairStrand: i % 2 === 0, // Hälfte einzelne gebogene Haare, Hälfte flauschige Büschel
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 14,
+            life: 0.75 + Math.random() * 0.4
+        });
+    }
+
+    // Glitzersterne bei Turbo-Kombo
+    if (brushCombo >= 3) {
+        sparkles.push({
+            x: targetHandPos.x + (Math.random() - 0.5) * 40,
+            y: targetHandPos.y + (Math.random() - 0.5) * 40,
+            size: 8 + brushCombo * 2,
+            life: 0.45
+        });
+    }
+
+    // Kombo-Text anzeigen
+    if (brushCombo >= 2 && Math.random() < 0.45) {
+        spawnFloatingText(
+            targetHandPos.x,
+            targetHandPos.y - 30,
+            brushCombo >= 4 ? `🔥 TURBO x${brushCombo}!` : `✨ BÜRST-COMBO x${brushCombo}!`,
+            brushCombo >= 4 ? '#ff6b6b' : '#0984e3'
+        );
+    }
+}
+
+function toggleCanOpenerMode() {
+    if (gameState !== STATE.PLAYING) return;
+    sfx.init();
+
+    if (actionMode === MODE.BRUSHING) {
+        actionMode = MODE.CAN_OPENER;
+        canCranks = 0;
+        // Mit höherem Tempo braucht die Dose minimal mehr Kurbelumdrehungen
+        canCranksNeeded = Math.min(14, 9 + Math.floor(speedLevel / 2));
+        canCrankAngle = 0;
+        canLidOpenAngle = 0;
+
+        canOpenerBtn.classList.add('active-mode');
+        canOpenerBtn.classList.remove('hungry-alert');
+        canBtnIcon.textContent = '🪥';
+        canBtnLabel.textContent = 'ZUR KATZE';
+        actionHint.textContent = '🥫 SCHNELL AUF DIE DOSE TIPPEN ZUM KURBELN!';
+        sfx.playCanCrank(0);
+    } else {
+        switchBackToBrushing();
+    }
+}
+
+function switchBackToBrushing() {
+    actionMode = MODE.BRUSHING;
+    canOpenerBtn.classList.remove('active-mode');
+    canBtnIcon.textContent = '🥫';
+    canBtnLabel.textContent = 'DOSE ÖFFNEN';
+    actionHint.textContent = '🪥 Schnell auf die Katze tippen zum Bürsten!';
+}
+
+function performCanCrank(tapX, tapY) {
+    canCranks++;
+    canCrankAngle += Math.PI * 0.65;
+    canLidOpenAngle = Math.min(1, canCranks / canCranksNeeded);
+    screenShake = 4;
+
+    const progress = canCranks / canCranksNeeded;
+    sfx.playCanCrank(progress);
+
+    const cx = tapX || width * 0.5;
+    const cy = tapY || height * 0.56;
+    sparkles.push({
+        x: cx + (Math.random() - 0.5) * 50,
+        y: cy + (Math.random() - 0.5) * 50,
+        size: 10,
+        life: 0.35
+    });
+
+    if (canCranks >= canCranksNeeded) {
+        // Dose offen! Katze wird gefüttert!
+        cansOpened++;
+        hungerLevel = 100;
+        bowlFeedAnim = 1.0;
+        score += 120 * speedLevel;
+        scoreDisplay.textContent = score;
+
+        sfx.playCanPop();
+        setTimeout(() => sfx.playMeow(false), 180);
+
+        spawnFloatingText(width * 0.5, height * 0.42, '🐟 LECKER! +100% SATT!', '#10ac84');
+        switchBackToBrushing();
+    }
+}
+
+// Touch- & Maus-Events auf dem Spielfeld
+canvas.addEventListener('touchstart', (e) => {
+    if (gameState !== STATE.PLAYING) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    handleActionTap(t.clientX, t.clientY);
+}, { passive: false });
+
+canvas.addEventListener('mousedown', (e) => {
+    if (gameState !== STATE.PLAYING) return;
+    handleActionTap(e.clientX, e.clientY);
+});
+
+// Tastatur-Unterstützung (Leertaste = Bürsten/Kurbeln, F/Enter = Dosenöffner)
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+        e.preventDefault();
+        if (gameState === STATE.PLAYING) {
+            handleActionTap(width * 0.5, height * 0.54);
+        } else if (gameState === STATE.START || gameState === STATE.GAMEOVER) {
+            startGame();
+        }
+    } else if (e.code === 'KeyF' || e.code === 'Enter') {
+        if (gameState === STATE.PLAYING) {
+            toggleCanOpenerMode();
+        }
+    } else if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (gameState === STATE.PLAYING) pauseGame();
+        else if (gameState === STATE.PAUSED) resumeGame();
+    }
+});
+
+canOpenerBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleCanOpenerMode();
+});
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', startGame);
+document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+
+document.getElementById('pauseBtn').addEventListener('click', () => {
+    if (gameState === STATE.PLAYING) pauseGame();
+    else if (gameState === STATE.PAUSED) resumeGame();
+});
+
+const muteBtn = document.getElementById('muteBtn');
+muteBtn.addEventListener('click', () => {
+    const m = sfx.toggleMute();
+    muteBtn.textContent = m ? '🔇' : '🔊';
+    muteBtn.classList.toggle('muted', m);
+});
+
+// ============================================================================
+// 5. SPIELABLAUF (START, PAUSE, GAME OVER)
+// ============================================================================
+function startGame() {
+    sfx.init();
+    sfx.playMeow(false);
+
+    score = 0;
+    survivalTime = 0;
+    speedLevel = 1;
+    fluffLevel = 22;
+    hungerLevel = 100;
+    cansOpened = 0;
+    maxCombo = 1;
+    tapTimestamps = [];
+    currentTapsPerSec = 0;
+    brushCombo = 1;
+    surgeTimer = 12;
+    surgeActiveTimer = 0;
+    hungryMeowCooldown = 0;
+    bowlFeedAnim = 0;
+    screenShake = 0;
+
+    furTufts = [];
+    sparkles = [];
+    floatingTexts = [];
+
+    switchBackToBrushing();
+    scoreDisplay.textContent = '0';
+    speedBadge.textContent = 'TEMPO 1';
+    surgeBanner.classList.remove('active');
+
+    startScreen.classList.add('hidden');
+    pauseScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+
+    gameState = STATE.PLAYING;
+    lastTime = performance.now();
+}
+
+function pauseGame() {
+    if (gameState !== STATE.PLAYING) return;
+    gameState = STATE.PAUSED;
+    pauseScreen.classList.remove('hidden');
+}
+
+function resumeGame() {
+    if (gameState !== STATE.PAUSED) return;
+    pauseScreen.classList.add('hidden');
+    gameState = STATE.PLAYING;
+    lastTime = performance.now();
+}
+
+function triggerGameOver(reasonType) {
+    gameState = STATE.GAMEOVER;
+    surgeBanner.classList.remove('active');
+
+    if (reasonType === 'FLUFF') {
+        sfx.playPoof();
+        screenShake = 18;
+        document.getElementById('gameOverEmoji').textContent = '💥🧶🐱';
+        document.getElementById('gameOverTitle').textContent = 'MEGA-FLUFF OVERLOAD!';
+        document.getElementById('gameOverReason').textContent =
+            'Das Fell ist auf 100% explodiert! Deine Katze ist jetzt ein riesiger, schwebender Plüschball!';
+    } else {
+        sfx.playMeow(true);
+        document.getElementById('gameOverEmoji').textContent = '😿🍽️';
+        document.getElementById('gameOverTitle').textContent = 'HUNGRIGER STREIK!';
+        document.getElementById('gameOverReason').textContent =
+            'Der Napf war zu lange leer! Deine Katze hat beleidigt die Pfoten verschränkt.';
+    }
+
+    if (score > highScore) {
+        highScore = score;
+        try {
+            localStorage.setItem('fluff_alarm_highscore', String(highScore));
+        } catch (e) {}
+        highScoreDisplay.textContent = highScore;
+    }
+
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('finalHighScore').textContent = highScore;
+    document.getElementById('finalCans').textContent = cansOpened;
+    document.getElementById('finalCombo').textContent = `x${maxCombo}`;
+    gameOverScreen.classList.remove('hidden');
+}
+
+function spawnFloatingText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, life: 0.9 });
+}
+
+// ============================================================================
+// 6. UPDATE-SCHLEIFE (STETIG SCHNELLERES FELLWACHSTUM & HUNGER)
+// ============================================================================
+function update(dt) {
+    animTime += dt;
+
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 45);
+    if (brushStrokeAnim > 0) brushStrokeAnim = Math.max(0, brushStrokeAnim - dt * 5);
+    if (bowlFeedAnim > 0) bowlFeedAnim = Math.max(0, bowlFeedAnim - dt * 0.9);
+
+    // Bürsten-Hand sanft zur Zielposition bewegen
+    handPos.x += (targetHandPos.x - handPos.x) * Math.min(1, dt * 22);
+    handPos.y += (targetHandPos.y - handPos.y) * Math.min(1, dt * 22);
+
+    if (gameState !== STATE.PLAYING) return;
+
+    survivalTime += dt;
+
+    // Tempo-Stufe steigt alle 12 Sekunden an -> alles wird spürbar schneller!
+    const newSpeedLevel = 1 + Math.floor(survivalTime / 12);
+    if (newSpeedLevel > speedLevel) {
+        speedLevel = newSpeedLevel;
+        speedBadge.textContent = `TEMPO ${speedLevel}`;
+        spawnFloatingText(width * 0.5, height * 0.28, `⚡ TEMPO-STUFE ${speedLevel}!`, '#6c5ce7');
+    }
+
+    // Aktuelle Tipp-Rate abklingen lassen, wenn nicht getippt wird
+    const now = performance.now();
+    tapTimestamps = tapTimestamps.filter(t => now - t <= 1200);
+    currentTapsPerSec = tapTimestamps.length / 1.2;
+    if (currentTapsPerSec === 0) brushCombo = 1;
+
+    // Fell-Schub Wellen-Timer
+    if (surgeActiveTimer > 0) {
+        surgeActiveTimer -= dt;
+        if (surgeActiveTimer <= 0) {
+            surgeActiveTimer = 0;
+            surgeBanner.classList.remove('active');
+        }
+    } else {
+        surgeTimer -= dt;
+        if (surgeTimer <= 0) {
+            surgeActiveTimer = 4.2;
+            surgeTimer = Math.max(10, 18 - speedLevel * 0.8);
+            surgeBanner.classList.add('active');
+            sfx.playMeow(false);
+        }
+    }
+
+    // 1. Fellwachstum berechnen (wächst auch während man die Dose öffnet weiter!)
+    const baseFluffGrowth = 5.4 + (speedLevel - 1) * 1.45 + survivalTime * 0.06;
+    const surgeMultiplier = surgeActiveTimer > 0 ? 1.55 : 1.0;
+    fluffLevel += baseFluffGrowth * surgeMultiplier * dt;
+
+    // 2. Hunger-Abbau (Sättigung sinkt kontinuierlich)
+    const hungerDrain = 4.2 + (speedLevel - 1) * 0.65;
+    hungerLevel = Math.max(0, hungerLevel - hungerDrain * dt);
+
+    // Miau-Warnung, wenn Katze hungrig wird
+    if (hungerLevel <= 35 && actionMode === MODE.BRUSHING) {
+        canOpenerBtn.classList.add('hungry-alert');
+        hungryMeowCooldown -= dt;
+        if (hungryMeowCooldown <= 0) {
+            sfx.playMeow(true);
+            hungryMeowCooldown = 4.0;
+        }
+    } else {
+        canOpenerBtn.classList.remove('hungry-alert');
+    }
+
+    // HUD-Balken & Warnzustände aktualisieren
+    const fluffPct = Math.min(100, Math.round(fluffLevel));
+    const hungerPct = Math.max(0, Math.round(hungerLevel));
+
+    fluffText.textContent = `${fluffPct}%`;
+    fluffFill.style.width = `${fluffPct}%`;
+    fluffCard.classList.toggle('danger', fluffPct >= 75);
+
+    hungerText.textContent = `${hungerPct}%`;
+    hungerFill.style.width = `${hungerPct}%`;
+    hungerCard.classList.toggle('danger', hungerPct <= 25);
+
+    // Game-Over-Bedingungen prüfen
+    if (fluffLevel >= 100) {
+        fluffLevel = 100;
+        triggerGameOver('FLUFF');
+        return;
+    }
+    if (hungerLevel <= 0) {
+        triggerGameOver('HUNGER');
+        return;
+    }
+
+    // Partikel & Texte aktualisieren
+    for (let i = furTufts.length - 1; i >= 0; i--) {
+        const f = furTufts[i];
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        f.vy += 260 * dt; // Sanfte Schwerkraft
+        f.vx *= 0.98;
+        f.rot += f.vRot * dt;
+        f.life -= dt;
+        if (f.life <= 0) furTufts.splice(i, 1);
+    }
+
+    for (let i = sparkles.length - 1; i >= 0; i--) {
+        const s = sparkles[i];
+        s.life -= dt;
+        if (s.life <= 0) sparkles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 48 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+}
+
+// ============================================================================
+// 7. ZEICHEN-ENGINE (FLUFF-KATZE, BÜRSTEN-HAND & DOSENÖFFNER-STATION)
+// ============================================================================
+function draw() {
+    ctx.save();
+
+    if (screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+    }
+
+    // 1. Gemütlicher Wohnzimmer-Hintergrund
+    drawLivingRoom();
+
+    // 2. Unsere Hauptfigur: Die Katze mit dynamischem Fluff-Level (0% - 100%)
+    drawFluffyCat();
+
+    // 3. Futternapf (und Fütterungs-Animation)
+    drawFoodBowl();
+
+    // 4. Entweder Bürsten-Hand ODER Dosenöffner-Overlay-Station zeichnen
+    if (actionMode === MODE.BRUSHING) {
+        drawBrushingHand();
+    } else {
+        drawCanOpenerStation();
+    }
+
+    // 5. Fliegende Fellflocken, Glitzer & Schwebetexte
+    drawEffects();
+
+    ctx.restore();
+}
+
+function drawLivingRoom() {
+    const floorY = height * 0.74;
+
+    // Warme Pastell-Wand
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+    wallGrad.addColorStop(0, '#ffeaa7');
+    wallGrad.addColorStop(1, '#fab1a0');
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, width, floorY);
+
+    // Dezente Wandpunkte
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    for (let x = 35; x < width; x += 70) {
+        for (let y = 110; y < floorY - 30; y += 70) {
+            ctx.beginPath();
+            ctx.arc(x, y, 5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    // Signiertes Katzen-Porträt an der Wand ("M. Willert")
+    const frameW = 94;
+    const frameH = 72;
+    const frameX = Math.max(18, width * 0.12);
+    const frameY = Math.max(135, height * 0.21);
+
+    ctx.fillStyle = '#fffdf9';
+    ctx.strokeStyle = '#d35400';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(frameX, frameY, frameW, frameH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '26px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🐟', frameX + frameW / 2, frameY + 38);
+
+    ctx.font = '700 9px Fredoka, sans-serif';
+    ctx.fillStyle = '#b33939';
+    ctx.fillText('M. Willert', frameX + frameW / 2, frameY + 59);
+
+    // Kuscheliger Teppich & Holzboden
+    ctx.fillStyle = '#e17055';
+    ctx.fillRect(0, floorY, width, height - floorY);
+
+    ctx.fillStyle = '#fdcb6e';
+    ctx.beginPath();
+    ctx.ellipse(width * 0.5, floorY + (height - floorY) * 0.36, Math.min(240, width * 0.44), 52, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#e67e22';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+}
+
+/**
+ * Zeichnet die Katze: Mit steigendem `fluffLevel` (0..100%) wird der Körper
+ * zu einer extrem haarigen, zotteligen Struppel-Kugel mit abstehenden Fellzacken,
+ * Einzelhaaren, Flyaway-Antennenhaaren und einem Flaschenbürsten-Schwanz!
+ */
+function drawFluffyCat() {
+    const cx = width * 0.5;
+    const baseY = height * 0.72;
+    const fluffRatio = Math.min(1, fluffLevel / 100); // 0.0 bis 1.0
+    // Glättungsfaktor, wenn die Bürste gerade aktiv über das Fell streicht
+    const brushSmooth = brushStrokeAnim * 0.35;
+    const effectiveFluff = Math.max(0, fluffRatio - brushSmooth * 0.18);
+
+    // Skalierung der Plüschkugel (bei 100% wird die Katze gigantisch breit!)
+    const puffScaleX = 1 + Math.pow(fluffRatio, 1.32) * 1.42;
+    const puffScaleY = 1 + Math.pow(fluffRatio, 1.32) * 1.16;
+    const wobble = Math.sin(animTime * (6 + fluffRatio * 10)) * (2 + fluffRatio * 6);
+
+    ctx.save();
+    ctx.translate(cx, baseY);
+
+    // Bodenschatten wächst mit der Plüschkugel mit
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 74 * puffScaleX, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 1. Flaschenbürsten-Schwanz mit vielen abstehenden Zackenhaaren
+    ctx.save();
+    ctx.translate(56 * puffScaleX * 0.74, -40);
+    ctx.rotate(Math.sin(animTime * 5) * 0.35);
+
+    const tailBaseWidth = 15 + fluffRatio * 24;
+    ctx.strokeStyle = '#e67e22';
+    ctx.lineWidth = tailBaseWidth + 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(50, -36, 36, -88);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ff9f43';
+    ctx.lineWidth = tailBaseWidth;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(50, -36, 36, -88);
+    ctx.stroke();
+
+    // Zottelige Struppelhaare rund um den Schwanz (ab 15% Fluff)
+    if (fluffRatio > 0.12) {
+        const tailSpikes = Math.floor(14 + fluffRatio * 24);
+        ctx.fillStyle = '#ff9f43';
+        ctx.strokeStyle = '#d35400';
+        ctx.lineWidth = 1.8;
+        for (let s = 0; s < tailSpikes; s++) {
+            const t = s / tailSpikes;
+            // Quadratische Bezier-Position entlang des Schwanzes
+            const invT = 1 - t;
+            const tx = 2 * invT * t * 50 + t * t * 36;
+            const ty = 2 * invT * t * (-36) + t * t * (-88);
+            const side = s % 2 === 0 ? 1 : -1;
+            const spikeLen = (6 + fluffRatio * 24) * (0.6 + 0.4 * Math.sin(s * 2.1));
+            const angle = -0.6 + side * 1.35 + Math.sin(animTime * 7 + s) * 0.12;
+
+            ctx.beginPath();
+            ctx.moveTo(tx - side * 4, ty);
+            ctx.lineTo(tx + Math.cos(angle) * (tailBaseWidth * 0.45 + spikeLen), ty + Math.sin(angle) * (tailBaseWidth * 0.45 + spikeLen));
+            ctx.lineTo(tx + side * 4, ty - 6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+    }
+    ctx.restore();
+
+    // 2. Zottelige Vielzack-Fellkontur für den Körper (116 spitze Struppel-Zacken!)
+    const bodyRadiusX = 66 * puffScaleX + wobble;
+    const bodyRadiusY = 74 * puffScaleY - wobble * 0.55;
+    const bodyCenterY = -bodyRadiusY * 0.85;
+
+    const bodySpikes = 116;
+    ctx.fillStyle = '#ff9f43';
+    ctx.strokeStyle = '#d35400';
+    ctx.lineWidth = 3.2;
+
+    ctx.beginPath();
+    for (let i = 0; i <= bodySpikes; i++) {
+        const idx = i % bodySpikes;
+        const ang = (idx / bodySpikes) * Math.PI * 2;
+        // Deterministische Pseudo-Zufalls-Variation pro Zacke für natürlichen Struppel-Look
+        const pseudoRand = Math.abs(Math.sin(idx * 12.9898) * 43758.5453) % 1;
+        const isTip = idx % 2 === 0;
+        const wave = Math.sin(animTime * (5 + fluffRatio * 6) + idx * 0.7) * (1.5 + fluffRatio * 3.5);
+        const brushBend = brushStrokeAnim * Math.cos(ang - brushDir * 0.5) * 6 * brushDir;
+
+        // Bei 0-15% Fluff nur minimale feine Härchen, ab 20%+ immer spitzere Zacken
+        const spikeHeight = isTip
+            ? (1.5 + Math.pow(effectiveFluff, 1.15) * (14 + pseudoRand * 24))
+            : -(1.0 + effectiveFluff * 5);
+
+        const rx = bodyRadiusX + spikeHeight + wave;
+        const ry = bodyRadiusY + spikeHeight + wave;
+        const px = Math.cos(ang) * rx + (isTip ? brushBend : 0);
+        const py = bodyCenterY + Math.sin(ang) * ry;
+
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Zottelige helle Brust- & Bauchmähne mit einzelnen Fellzacken
+    const chestSpikes = 48;
+    const chestRX = bodyRadiusX * 0.58;
+    const chestRY = bodyRadiusY * 0.60;
+    const chestCY = bodyCenterY + 12;
+
+    ctx.fillStyle = '#fff3e0';
+    ctx.beginPath();
+    for (let i = 0; i <= chestSpikes; i++) {
+        const idx = i % chestSpikes;
+        const ang = (idx / chestSpikes) * Math.PI * 2;
+        const isTip = idx % 2 === 0;
+        const tuft = isTip ? (2 + effectiveFluff * 13 * ((idx % 3) * 0.35 + 0.5)) : -2;
+        const px = Math.cos(ang) * (chestRX + tuft);
+        const py = chestCY + Math.sin(ang) * (chestRY + tuft);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Sichtbare Einzelhaare & V-förmige Struppelbüschel im gesamten Körperfell
+    const bodyHairCount = Math.floor(14 + fluffRatio * 68);
+    ctx.lineCap = 'round';
+    for (let h = 0; h < bodyHairCount; h++) {
+        // Gleichmäßige Verteilung innerhalb der Ellipse über Goldenen Winkel
+        const rNorm = Math.sqrt((h + 0.5) / bodyHairCount) * 0.86;
+        const theta = h * 2.39996;
+        const hx = Math.cos(theta) * bodyRadiusX * rNorm;
+        const hy = bodyCenterY + Math.sin(theta) * bodyRadiusY * rNorm;
+
+        // Farbe variiert zwischen dunklem Orange, hellem Gold und Creme
+        ctx.strokeStyle = h % 3 === 0 ? '#d35400' : (h % 3 === 1 ? '#feca57' : '#ffeaa7');
+        ctx.lineWidth = 1.6 + fluffRatio * 1.1;
+
+        const hairLen = 7 + fluffRatio * 16;
+        const bend = Math.sin(animTime * 4 + h) * 3 + brushStrokeAnim * brushDir * 6;
+
+        // Kleines V-förmiges Struppelbüschel zeichnen
+        ctx.beginPath();
+        ctx.moveTo(hx - 3, hy - hairLen * 0.4);
+        ctx.quadraticCurveTo(hx + bend, hy + hairLen * 0.2, hx - 1 + bend * 0.5, hy + hairLen * 0.65);
+        ctx.moveTo(hx + 3, hy - hairLen * 0.35);
+        ctx.quadraticCurveTo(hx + 2 + bend, hy + hairLen * 0.25, hx + 4 + bend * 0.5, hy + hairLen * 0.6);
+        ctx.stroke();
+    }
+
+    // 4. Lange abstehende "Struppel-Antennenhaare" (Flyaway-Hairs) über der Silhouette
+    const flyawayCount = Math.floor(4 + fluffRatio * 24);
+    ctx.strokeStyle = '#e67e22';
+    ctx.lineWidth = 1.6;
+    for (let f = 0; f < flyawayCount; f++) {
+        const ang = (f / flyawayCount) * Math.PI * 2 + 0.2;
+        const startX = Math.cos(ang) * (bodyRadiusX * 0.95);
+        const startY = bodyCenterY + Math.sin(ang) * (bodyRadiusY * 0.95);
+        const extraLen = 12 + fluffRatio * 28;
+        const wiggle = Math.sin(animTime * 9 + f * 1.7) * (3 + fluffRatio * 6);
+        const endX = Math.cos(ang + 0.12) * (bodyRadiusX + extraLen) + wiggle;
+        const endY = bodyCenterY + Math.sin(ang + 0.12) * (bodyRadiusY + extraLen) - Math.abs(wiggle) * 0.5;
+
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.quadraticCurveTo((startX + endX) * 0.5 - wiggle, (startY + endY) * 0.5 - 6, endX, endY);
+        ctx.stroke();
+    }
+
+    // 5. Kleine weiße Pfötchen vorne (mit feinen Fellfransen darüber)
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#dfe6e9';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(-28, -4, 18, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(28, -4, 18, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 6. Zotteliger Katzenkopf (wird bei extremem Plüsch leicht in das Fell gedrückt!)
+    const headY = bodyCenterY - bodyRadiusY * 0.68 + fluffRatio * 18;
+    const headR = 54 + fluffRatio * 14;
+
+    ctx.save();
+    ctx.translate(0, headY);
+    if (fluffRatio > 0.72) {
+        // Panisches Zittern kurz vor der Fluff-Explosion!
+        ctx.translate((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5);
+    }
+
+    // Ohren mit Luchs-Haarpinseln an den Spitzen
+    ctx.fillStyle = '#ff9f43';
+    ctx.strokeStyle = '#d35400';
+    ctx.lineWidth = 3.5;
+    // Linkes Ohr
+    ctx.beginPath();
+    ctx.moveTo(-headR * 0.78, -headR * 0.45);
+    ctx.lineTo(-headR * 0.92, -headR * 1.25);
+    ctx.lineTo(-headR * 0.25, -headR * 0.78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Rechtes Ohr
+    ctx.beginPath();
+    ctx.moveTo(headR * 0.78, -headR * 0.45);
+    ctx.lineTo(headR * 0.92, -headR * 1.25);
+    ctx.lineTo(headR * 0.25, -headR * 0.78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Luchs-Haarpinsel auf den Ohrenspitzen (wachsen mit Fluff-Level!)
+    if (fluffRatio > 0.15) {
+        const earTuftLen = 6 + fluffRatio * 18;
+        ctx.strokeStyle = '#d35400';
+        ctx.lineWidth = 2.4;
+        [-1, 1].forEach(side => {
+            const tipX = side * headR * 0.92;
+            const tipY = -headR * 1.25;
+            ctx.beginPath();
+            ctx.moveTo(tipX, tipY);
+            ctx.lineTo(tipX + side * earTuftLen * 0.5, tipY - earTuftLen);
+            ctx.moveTo(tipX, tipY);
+            ctx.lineTo(tipX + side * earTuftLen * 0.9, tipY - earTuftLen * 0.65);
+            ctx.stroke();
+        });
+    }
+
+    // Rosa Ohr-Inneres + kleine Ohrhärchen
+    ctx.fillStyle = '#ff7675';
+    ctx.beginPath();
+    ctx.moveTo(-headR * 0.72, -headR * 0.52);
+    ctx.lineTo(-headR * 0.82, -headR * 1.08);
+    ctx.lineTo(-headR * 0.35, -headR * 0.75);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(headR * 0.72, -headR * 0.52);
+    ctx.lineTo(headR * 0.82, -headR * 1.08);
+    ctx.lineTo(headR * 0.35, -headR * 0.75);
+    ctx.closePath();
+    ctx.fill();
+
+    // Zottelige Vielzack-Kopfkontur mit wilden Backenbart-Büscheln!
+    const headSpikes = 68;
+    ctx.fillStyle = '#ff9f43';
+    ctx.strokeStyle = '#d35400';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    for (let i = 0; i <= headSpikes; i++) {
+        const idx = i % headSpikes;
+        const ang = (idx / headSpikes) * Math.PI * 2;
+        const isTip = idx % 2 === 0;
+        const pseudoRand = Math.abs(Math.sin(idx * 9.13) * 19341.23) % 1;
+        // An den Seiten (Wangen, cos(ang) nahe ±1) stehen besonders lange Backenbart-Zacken ab!
+        const cheekBoost = Math.pow(Math.abs(Math.cos(ang)), 2) * (4 + effectiveFluff * 18);
+        // Oben auf dem Kopf kleine Scheitel-Struppelhaare
+        const crownBoost = ang > Math.PI * 1.35 && ang < Math.PI * 1.65 ? (3 + effectiveFluff * 12) : 0;
+
+        const spike = isTip
+            ? (1.2 + effectiveFluff * (7 + pseudoRand * 10) + cheekBoost + crownBoost)
+            : -(0.8 + effectiveFluff * 2.5);
+
+        const rx = headR * 1.10 + spike;
+        const ry = headR * 0.94 + spike * 0.85;
+        const px = Math.cos(ang) * rx;
+        const py = Math.sin(ang) * ry;
+
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Feine Einzelhaare auf Stirn & Wangen des Katzenkopfs
+    const headHairs = Math.floor(8 + fluffRatio * 26);
+    ctx.strokeStyle = '#d35400';
+    ctx.lineWidth = 1.6;
+    for (let hh = 0; hh < headHairs; hh++) {
+        const ang = (hh / headHairs) * Math.PI * 2;
+        // Augen- und Mundbereich in der Mitte freilassen
+        const dist = 0.66 + (hh % 3) * 0.1;
+        const hx = Math.cos(ang) * headR * dist;
+        const hy = Math.sin(ang) * headR * 0.85 * dist;
+        const len = 5 + fluffRatio * 9;
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(hx + Math.cos(ang) * len, hy + Math.sin(ang) * len);
+        ctx.stroke();
+    }
+
+    // Halsband mit kleinem Anhänger ("MW" für Michael Willert)
+    ctx.fillStyle = '#ee5253';
+    ctx.beginPath();
+    ctx.roundRect(-headR * 0.65, headR * 0.78, headR * 1.3, 12, 6);
+    ctx.fill();
+    ctx.fillStyle = '#feca57';
+    ctx.beginPath();
+    ctx.arc(0, headR * 0.96, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8c5319';
+    ctx.font = '700 8px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('MW', 0, headR * 0.96 + 3);
+
+    // Gesichtsausdruck abhängig von Bürst-Kombo, Hunger & Fluff-Panik
+    const eyeOffsetX = headR * 0.42;
+    const eyeY = -headR * 0.1;
+
+    if (brushCombo >= 3 && brushStrokeAnim > 0.2) {
+        // Glückliche zugekniffene Schnurr-Augen (^ ^)
+        ctx.strokeStyle = '#2d3436';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(-eyeOffsetX, eyeY + 4, 11, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(eyeOffsetX, eyeY + 4, 11, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+    } else {
+        // Große Cartoon-Augen (werden bei >70% Fluff riesig und panisch!)
+        const eyeSize = 13 + fluffRatio * 6;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-eyeOffsetX, eyeY, eyeSize, 0, Math.PI * 2);
+        ctx.arc(eyeOffsetX, eyeY, eyeSize, 0, Math.PI * 2);
+        ctx.fill();
+
+        const pupilSize = fluffRatio > 0.75 ? 4.5 : 7.5;
+        ctx.fillStyle = '#2d3436';
+        ctx.beginPath();
+        ctx.arc(-eyeOffsetX, eyeY, pupilSize, 0, Math.PI * 2);
+        ctx.arc(eyeOffsetX, eyeY, pupilSize, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glanzlichter
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-eyeOffsetX - 3, eyeY - 3, 2.8, 0, Math.PI * 2);
+        ctx.arc(eyeOffsetX - 3, eyeY - 3, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Rosa Stupsnase & Schnütchen
+    ctx.fillStyle = '#ff7675';
+    ctx.beginPath();
+    ctx.arc(0, headR * 0.16, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#2d3436';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    if (hungerLevel < 35 || fluffRatio > 0.78) {
+        // Offenes Miau-Mäulchen!
+        ctx.fillStyle = '#d63031';
+        ctx.beginPath();
+        ctx.ellipse(0, headR * 0.42, 10, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    } else {
+        // Süßes :3 Katzenschnütchen
+        ctx.beginPath();
+        ctx.arc(-7, headR * 0.28, 7, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(7, headR * 0.28, 7, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+    }
+
+    // Schnurrhaare
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-headR * 0.55, headR * 0.16);
+    ctx.lineTo(-headR * 1.15, headR * 0.08);
+    ctx.moveTo(-headR * 0.55, headR * 0.28);
+    ctx.lineTo(-headR * 1.15, headR * 0.34);
+    ctx.moveTo(headR * 0.55, headR * 0.16);
+    ctx.lineTo(headR * 1.15, headR * 0.08);
+    ctx.moveTo(headR * 0.55, headR * 0.28);
+    ctx.lineTo(headR * 1.15, headR * 0.34);
+    ctx.stroke();
+
+    // Hunger-Denkblase, wenn Sättigung unter 40% fällt
+    if (hungerLevel < 40 && gameState === STATE.PLAYING) {
+        const bubbleX = headR * 1.15;
+        const bubbleY = -headR * 0.95 + Math.sin(animTime * 6) * 4;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#ff4757';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(bubbleX, bubbleY, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '24px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🐟', bubbleX, bubbleY + 8);
+    }
+
+    ctx.restore();
+    ctx.restore();
+}
+
+function drawFoodBowl() {
+    const bx = width * 0.23;
+    const by = height * 0.77;
+
+    ctx.save();
+    ctx.translate(bx, by);
+
+    // Napf-Körper
+    ctx.fillStyle = '#0984e3';
+    ctx.strokeStyle = '#0652dd';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-34, 14);
+    ctx.lineTo(-26, -8);
+    ctx.lineTo(26, -8);
+    ctx.lineTo(34, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Futterfüllung abhängig vom Hunger-Level
+    if (hungerLevel > 15) {
+        const fillH = (hungerLevel / 100) * 11;
+        ctx.fillStyle = '#d35400';
+        ctx.beginPath();
+        ctx.ellipse(0, -8, 24, fillH, 0, Math.PI, 0);
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+/**
+ * Zeichnet die animierte menschliche Hand mit Holzbürste beim Bürsten
+ */
+function drawBrushingHand() {
+    ctx.save();
+    ctx.translate(handPos.x, handPos.y);
+
+    const swingAngle = Math.sin(brushStrokeAnim * Math.PI) * 0.42 * brushDir;
+    ctx.rotate(-0.25 + swingAngle);
+
+    // 1. Borsten der Tierbürste
+    ctx.fillStyle = '#dfe6e9';
+    ctx.strokeStyle = '#b2bec3';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-34, 10, 68, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Einzelne Borstenlinien
+    ctx.strokeStyle = '#636e72';
+    ctx.lineWidth = 1.5;
+    for (let bx = -28; bx <= 28; bx += 7) {
+        ctx.beginPath();
+        ctx.moveTo(bx, 12);
+        ctx.lineTo(bx, 25);
+        ctx.stroke();
+    }
+
+    // 2. Holzkörper & Griff der Bürste
+    ctx.fillStyle = '#d38b5d';
+    ctx.strokeStyle = '#8c5319';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-38, -6, 76, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // Bürstengriff nach rechts
+    ctx.beginPath();
+    ctx.roundRect(30, -4, 48, 13, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // 3. Menschliche Hand, die den Griff umklammert
+    ctx.fillStyle = '#ffcca8';
+    ctx.strokeStyle = '#e09f75';
+    ctx.lineWidth = 2.5;
+    // Handrücken & Unterarm
+    ctx.beginPath();
+    ctx.roundRect(42, -18, 52, 34, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Finger über dem Griff
+    for (let f = 0; f < 4; f++) {
+        ctx.beginPath();
+        ctx.roundRect(44 + f * 9, -8, 8, 16, 4);
+        ctx.fill();
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+/**
+ * Interaktive Dosenöffner-Station: Klappt ins Bild, wenn der Spieler
+ * auf "DOSE ÖFFNEN" tippt – während die Katze dahinter weiter aufplustert!
+ */
+function drawCanOpenerStation() {
+    // Halbtransparenter Fokus-Hintergrund (man sieht die Katze weiter wachsen!)
+    ctx.fillStyle = 'rgba(20, 14, 30, 0.56)';
+    ctx.fillRect(0, 0, width, height);
+
+    const cx = width * 0.5;
+    const cy = height * 0.55;
+    const progress = Math.min(1, canCranks / canCranksNeeded);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Hinweiskarte
+    ctx.fillStyle = '#fffdf9';
+    ctx.strokeStyle = '#ff9f43';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(-145, -135, 290, 265, 26);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#2d3436';
+    ctx.font = '700 20px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🥫 SCHNELL KURBELN!', 0, -98);
+
+    // Fortschritts-Ring um die Dose
+    ctx.strokeStyle = '#dfe6e9';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 8, 76, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#1dd1a1';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 8, 76, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+    ctx.stroke();
+
+    // Katzenfutter-Dose in der Mitte
+    ctx.fillStyle = '#b2bec3';
+    ctx.strokeStyle = '#636e72';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 8, 54, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Deckel öffnet sich sichtbar mit jedem Kurbel-Tipp!
+    ctx.fillStyle = '#d35400'; // Leckeres Futter darunter
+    ctx.beginPath();
+    ctx.arc(0, 8, 46 * progress, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Metalldeckel mit Rillen
+    ctx.save();
+    ctx.translate(0, 8);
+    ctx.scale(1, Math.max(0.15, 1 - progress * 0.85));
+    ctx.fillStyle = '#dfe6e9';
+    ctx.beginPath();
+    ctx.arc(0, 0, 47, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Rotierender Schmetterlings-Dosenöffner am Rand der Dose
+    ctx.save();
+    const orbitAngle = canCrankAngle * 0.35;
+    ctx.translate(Math.cos(orbitAngle) * 52, 8 + Math.sin(orbitAngle) * 52);
+    ctx.rotate(canCrankAngle);
+
+    // Flügelgriff des Dosenöffners
+    ctx.fillStyle = '#ff4757';
+    ctx.strokeStyle = '#b33939';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-24, -8, 48, 16, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#636e72';
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Tipp-Zähler unten in der Karte
+    ctx.fillStyle = '#ee5253';
+    ctx.font = '700 17px Fredoka, sans-serif';
+    ctx.fillText(`TIPPEN! (${canCranks} / ${canCranksNeeded})`, 0, 112);
+
+    ctx.restore();
+}
+
+function drawEffects() {
+    // Fliegende Fellflocken & einzelne Haarsträhnen
+    furTufts.forEach(f => {
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rot);
+        ctx.globalAlpha = Math.min(1, f.life * 1.4);
+
+        if (f.isHairStrand) {
+            // Einzelnes gebogenes Katzenhaar
+            ctx.strokeStyle = f.size > 8 ? '#e67e22' : '#ffbe76';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-f.size * 1.2, 0);
+            ctx.quadraticCurveTo(0, -f.size * 0.9, f.size * 1.2, f.size * 0.3);
+            ctx.stroke();
+        } else {
+            // Kleines gezacktes Struppel-Fellbüschel
+            ctx.fillStyle = '#ffbe76';
+            ctx.strokeStyle = '#e67e22';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(-f.size, 0);
+            ctx.lineTo(-f.size * 0.3, -f.size * 0.8);
+            ctx.lineTo(0, -f.size * 0.2);
+            ctx.lineTo(f.size * 0.4, -f.size * 0.9);
+            ctx.lineTo(f.size, 0.2 * f.size);
+            ctx.lineTo(0, f.size * 0.6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+        ctx.restore();
+    });
+
+    // Glitzersterne
+    sparkles.forEach(s => {
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.globalAlpha = Math.min(1, s.life * 2);
+        ctx.fillStyle = '#ffeaa7';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+            const r = i % 2 === 0 ? s.size : s.size * 0.35;
+            const a = (i / 8) * Math.PI * 2;
+            if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+            else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // Schwebende Punkt- & Kombo-Texte
+    floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.5);
+        ctx.font = '700 19px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+}
+
+// ============================================================================
+// 8. HAUPT-ANIMATIONSSCHLEIFE STARTEN
+// ============================================================================
+function gameLoop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    update(dt);
+    draw();
+
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+    resizeCanvas();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
